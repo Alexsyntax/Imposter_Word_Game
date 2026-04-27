@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORDSPY — Filipino Word Impostor Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0a06;
+    --surface: #16120c;
+    --surface2: #1e1810;
+    --border: rgba(255,220,100,0.1);
+    --accent2: #ff6a6a;
+    --text: #f5f0e8;
+    --muted: #7a7060;
+    --red: #ce1126;
+    --blue: #0038a8;
+    --gold: #f7b731;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 10% 5%, rgba(247,183,49,0.1) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 90% 90%, rgba(0,56,168,0.1) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(206,17,38,0.05) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  #app { position: relative; z-index: 1; }
+  .grid-bg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(247,183,49,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(247,183,49,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .flag-strip {
+    position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100;
+    background: linear-gradient(90deg, var(--blue) 33%, var(--red) 33% 66%, var(--gold) 66%);
+  }
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* SETUP */
+  #setup { align-items: center; justify-content: center; padding: 3rem 1rem 2rem; }
+  .logo { font-size: clamp(3rem,12vw,6rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; margin-bottom: 0.2rem; }
+  .logo span.w { color: var(--gold); }
+  .logo span.s { color: #fff; }
+  .tagline { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .ph-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 2.5rem; font-family: 'DM Mono', monospace; }
+  .ph-sub span { color: var(--gold); }
+  .setup-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 2rem; width: 100%; max-width: 460px; }
+  .field-label { font-family: 'DM Mono', monospace; font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; display: block; }
+  .field-row { margin-bottom: 1.75rem; }
+  .stepper { display: flex; align-items: center; gap: 1rem; }
+  .stepper-val { font-size: 2rem; font-weight: 800; min-width: 2.5rem; text-align: center; color: var(--gold); }
+  .step-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 1.4rem; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; }
+  .step-btn:hover { border-color: var(--gold); color: var(--gold); transform: scale(1.1); }
+  .impostors-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.5rem; }
+  .imp-chip { padding: 0.4rem 1.1rem; border-radius: 99px; border: 1px solid var(--border); background: var(--surface2); font-size: 0.85rem; cursor: pointer; transition: all 0.15s; font-family: 'DM Mono', monospace; }
+  .imp-chip.active { background: var(--gold); border-color: var(--gold); color: #0d0a06; font-weight: 700; }
+  .imp-chip:hover:not(.active) { border-color: var(--gold); color: var(--gold); }
+  .how-to { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; }
+  .how-to-title { font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); margin-bottom: 0.7rem; }
+  .how-to ol { padding-left: 1.1rem; }
+  .how-to li { font-size: 0.8rem; color: var(--muted); line-height: 1.65; margin-bottom: 0.15rem; }
+  .how-to li strong { color: var(--text); }
+  .start-btn { width: 100%; padding: 1.1rem; border-radius: 14px; border: none; background: var(--gold); color: #0d0a06; font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; cursor: pointer; transition: all 0.2s; letter-spacing: 0.02em; }
+  .start-btn:hover { background: #ffca47; transform: translateY(-2px); }
+  .start-btn:active { transform: translateY(0); }
+
+  /* PASS PHONE */
+  #pass-phone { align-items: center; justify-content: center; padding: 2rem; text-align: center; }
+  .pass-number { font-size: clamp(5rem,22vw,10rem); font-weight: 800; line-height: 1; color: var(--gold); text-shadow: 0 0 80px rgba(247,183,49,0.35); margin-bottom: 0.3rem; }
+  .pass-label { font-family: 'DM Mono', monospace; font-size: 0.8rem; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-bottom: 3rem; }
+  .pass-instruction { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .pass-sub { font-size: 0.9rem; color: var(--muted); margin-bottom: 3rem; line-height: 1.6; }
+  .pass-sub em { color: var(--text); font-style: normal; font-weight: 700; }
+  .reveal-btn { padding: 1.1rem 3rem; border-radius: 14px; border: none; background: var(--gold); color: #0d0a06; font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; cursor: pointer; transition: all 0.2s; }
+  .reveal-btn:hover { background: #ffca47; transform: scale(1.04); }
+
+  /* REVEAL */
+  #reveal { align-items: center; justify-content: center; padding: 2rem; text-align: center; }
+  .progress-dots { display: flex; gap: 6px; justify-content: center; margin-bottom: 2rem; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background 0.3s; }
+  .dot.done { background: var(--gold); opacity: 0.45; }
+  .dot.current { background: var(--gold); animation: pulse 1s ease-in-out infinite; }
+  .role-badge { display: inline-block; padding: 0.4rem 1.2rem; border-radius: 99px; font-family: 'DM Mono', monospace; font-size: 0.72rem; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 1.5rem; }
+  .role-badge.spy { background: rgba(255,106,106,0.15); color: var(--accent2); border: 1px solid rgba(255,106,106,0.3); }
+  .role-badge.crew { background: rgba(247,183,49,0.12); color: var(--gold); border: 1px solid rgba(247,183,49,0.3); }
+  .word-display { font-size: clamp(2.5rem,13vw,5.5rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 0.75rem; }
+  .word-display.spy-word { color: var(--accent2); }
+  .word-display.crew-word { color: var(--gold); }
+  .word-display.hidden { filter: blur(22px); user-select: none; transition: filter 0.5s; }
+  .reveal-hint { font-size: 0.9rem; color: var(--muted); margin-bottom: 2.5rem; line-height: 1.6; max-width: 300px; }
+  .reveal-hint strong { color: var(--text); }
+  .hold-btn { padding: 1.1rem 2.5rem; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer; transition: border-color 0.2s; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .hold-btn::after { content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 0%; background: rgba(247,183,49,0.18); transition: width 0s; }
+  .hold-btn.holding::after { width: 100%; transition: width 2s linear; }
+  .hold-btn:hover { border-color: var(--gold); }
+  .next-btn { padding: 1rem 2.5rem; border-radius: 14px; border: none; background: var(--gold); color: #0d0a06; font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 800; cursor: pointer; transition: all 0.2s; }
+  .next-btn:hover { background: #ffca47; transform: translateY(-2px); }
+
+  /* DISCUSSION */
+  #discussion { align-items: center; justify-content: flex-start; padding-bottom: 2rem; }
+  .disc-header { text-align: center; padding: 2.5rem 1rem 1rem; width: 100%; }
+  .round-tag { display: inline-block; background: rgba(247,183,49,0.1); border: 1px solid rgba(247,183,49,0.25); border-radius: 99px; padding: 0.3rem 1rem; font-family: 'DM Mono', monospace; font-size: 0.68rem; letter-spacing: 0.12em; color: var(--gold); margin-bottom: 1.25rem; }
+  .disc-title { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 0.4rem; }
+  .disc-sub { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.1em; }
+  .timer-ring-wrap { display: flex; justify-content: center; padding: 1.25rem 0; }
+  .timer-ring { position: relative; width: 140px; height: 140px; }
+  .timer-ring svg { transform: rotate(-90deg); }
+  .timer-ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2.4rem; font-weight: 800; color: var(--gold); transition: color 0.3s; }
+  .timer-ring-num.urgent { color: var(--accent2); }
+  .players-list { width: 100%; max-width: 480px; margin: 0 auto; padding: 0 1rem; }
+  .player-row { display: flex; align-items: center; gap: 0.85rem; padding: 0.85rem 1rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 0.5rem; cursor: pointer; transition: all 0.15s; }
+  .player-row:hover { border-color: rgba(247,183,49,0.4); }
+  .player-row.voted { border-color: var(--accent2); background: rgba(255,106,106,0.07); }
+  .player-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.85rem; flex-shrink: 0; }
+  .player-name { font-weight: 700; font-size: 0.95rem; flex: 1; }
+  .vote-indicator { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--accent2); opacity: 0; transition: opacity 0.2s; }
+  .player-row.voted .vote-indicator { opacity: 1; }
+  .disc-actions { display: flex; gap: 0.75rem; justify-content: center; padding: 1.5rem 1rem 0; flex-wrap: wrap; }
+  .vote-btn { padding: 0.9rem 2rem; border-radius: 12px; border: none; background: var(--accent2); color: #fff; font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 800; cursor: pointer; transition: all 0.2s; }
+  .vote-btn:hover { background: #ff8080; transform: translateY(-2px); }
+  .skip-btn { padding: 0.9rem 2rem; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+  .skip-btn:hover { border-color: var(--muted); color: var(--text); }
+
+  /* RESULT */
+  #result { align-items: center; justify-content: center; padding: 2rem; text-align: center; }
+  .result-icon { font-size: 5rem; margin-bottom: 1rem; animation: pop 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+  .result-title { font-size: clamp(2rem,9vw,3.5rem); font-weight: 800; letter-spacing: -0.04em; margin-bottom: 0.5rem; }
+  .result-sub { font-size: 1rem; color: var(--muted); margin-bottom: 2rem; line-height: 1.6; max-width: 300px; }
+  .result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem 2rem; margin-bottom: 1.5rem; width: 100%; max-width: 380px; }
+  .result-word-label { font-family: 'DM Mono', monospace; font-size: 0.68rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.3rem; }
+  .result-word { font-size: 2.2rem; font-weight: 800; color: var(--gold); }
+  .result-divider { height: 1px; background: var(--border); margin: 1rem 0; }
+  .result-spy-label { font-family: 'DM Mono', monospace; font-size: 0.68rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.3rem; }
+  .result-spies { font-size: 1rem; font-weight: 700; color: var(--accent2); }
+  .result-spy-word { font-size: 0.82rem; color: var(--muted); margin-top: 0.25rem; }
+  .play-again-btn { padding: 1rem 3rem; border-radius: 14px; border: none; background: var(--gold); color: #0d0a06; font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; cursor: pointer; transition: all 0.2s; margin-top: 0.5rem; }
+  .play-again-btn:hover { background: #ffca47; transform: translateY(-2px); }
+
+  @keyframes fadeIn { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.4s ease forwards; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+  @keyframes pop { from{transform:scale(0);opacity:0;} to{transform:scale(1);opacity:1;} }
+
+  .av-0{background:rgba(247,183,49,0.18);color:#f7b731;}
+  .av-1{background:rgba(0,56,168,0.25);color:#6a9bff;}
+  .av-2{background:rgba(206,17,38,0.2);color:#ff6a7a;}
+  .av-3{background:rgba(106,255,212,0.15);color:#6affd4;}
+  .av-4{background:rgba(255,160,80,0.18);color:#ffa050;}
+  .av-5{background:rgba(180,100,255,0.18);color:#c480ff;}
+  .av-6{background:rgba(100,200,140,0.18);color:#64c88c;}
+  .av-7{background:rgba(255,100,180,0.18);color:#ff64b4;}
+  .av-8{background:rgba(80,180,255,0.18);color:#50b4ff;}
+
+  .confetti-container{position:fixed;inset:0;pointer-events:none;z-index:200;}
+  .confetti-piece{position:absolute;animation:cffall linear forwards;}
+  @keyframes cffall{0%{transform:translateY(-20px) rotate(0deg);opacity:1;}100%{transform:translateY(110vh) rotate(720deg);opacity:0;}}
+
+  .toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface2);border:1px solid var(--border);border-radius:99px;padding:0.65rem 1.5rem;font-family:'DM Mono',monospace;font-size:0.78rem;color:var(--text);transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1);z-index:999;white-space:nowrap;max-width:92vw;text-align:center;}
+  .toast.show{transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="flag-strip"></div>
+<div class="grid-bg"></div>
+<div id="app">
+
+<!-- SETUP -->
+<div id="setup" class="screen active">
+  <div class="logo"><span class="w">WORD</span><span class="s">SPY</span></div>
+  <p class="tagline">Filipino Word Impostor Game</p>
+  <p class="ph-sub">🇵🇭 <span>Pinoy + English words</span>, puro saya</p>
+  <div class="setup-card fade-in">
+    <div class="field-row">
+      <span class="field-label">Number of Players</span>
+      <div class="stepper">
+        <button class="step-btn" id="dec-players">−</button>
+        <span class="stepper-val" id="player-count">5</span>
+        <button class="step-btn" id="inc-players">+</button>
+      </div>
+    </div>
+    <div class="field-row">
+      <span class="field-label">Number of Impostors</span>
+      <div class="impostors-row" id="imp-chips"></div>
+    </div>
+    <div class="field-row">
+      <span class="field-label">Discussion Time</span>
+      <div class="stepper">
+        <button class="step-btn" id="dec-time">−</button>
+        <span class="stepper-val" id="time-val">3</span>
+        <span style="font-size:0.8rem;color:var(--muted);align-self:center">min</span>
+        <button class="step-btn" id="inc-time">+</button>
+      </div>
+    </div>
+    <div class="how-to">
+      <div class="how-to-title">How to Play</div>
+      <ol>
+        <li>Pass the phone to each player <strong>privately</strong>.</li>
+        <li><strong>Crew members</strong> all get the same word. <strong>Impostors</strong> get a <em style="color:var(--accent2)">different word</em> from the same category — close enough to fool everyone!</li>
+        <li>Everyone takes turns giving <strong>one clue</strong> about their word — without saying it directly!</li>
+        <li>Discuss, figure out who's suspicious, then <strong>vote them out</strong>.</li>
+        <li>Crew wins by catching all impostors. Impostors win by surviving! 🕵️</li>
+      </ol>
+    </div>
+    <button class="start-btn" id="start-game">Let's Play! →</button>
+  </div>
+</div>
+
+<!-- PASS PHONE -->
+<div id="pass-phone" class="screen">
+  <div class="pass-number" id="pp-num">1</div>
+  <div class="pass-label">Player</div>
+  <p class="pass-instruction">Pass the phone!</p>
+  <p class="pass-sub">Hand it to <em id="pp-name">Player 1</em>.<br>Don't let anyone else peek!</p>
+  <button class="reveal-btn" id="reveal-word-btn">I'm Ready →</button>
+</div>
+
+<!-- REVEAL -->
+<div id="reveal" class="screen">
+  <div class="progress-dots" id="progress-dots"></div>
+  <div class="role-badge" id="role-badge">Crew</div>
+  <div class="word-display hidden" id="word-show">???</div>
+  <div class="reveal-hint" id="reveal-hint"></div>
+  <button class="hold-btn" id="hold-reveal-btn">Hold to reveal your word</button>
+  <div style="display:none;margin-top:1.5rem" id="seen-actions">
+    <button class="next-btn" id="next-player-btn">Got it! Pass the phone →</button>
+  </div>
+</div>
+
+<!-- DISCUSSION -->
+<div id="discussion" class="screen">
+  <div class="disc-header">
+    <div class="round-tag" id="round-tag">ROUND 1</div>
+    <div class="disc-title">Discuss! 🗣️</div>
+    <div class="disc-sub">Give clues • Find the impostor • Then vote</div>
+  </div>
+  <div class="timer-ring-wrap">
+    <div class="timer-ring">
+      <svg width="140" height="140">
+        <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(255,220,100,0.08)" stroke-width="8"/>
+        <circle id="timer-arc" cx="70" cy="70" r="60" fill="none" stroke="#f7b731" stroke-width="8" stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-ring-num" id="timer-num">3:00</div>
+    </div>
+  </div>
+  <div class="players-list" id="players-list"></div>
+  <div class="disc-actions">
+    <button class="vote-btn" id="cast-vote-btn">Vote!</button>
+    <button class="skip-btn" id="skip-vote-btn">Skip Round</button>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="screen">
+  <div class="result-icon" id="result-icon">🎉</div>
+  <div class="result-title" id="result-title">Crew Wins!</div>
+  <div class="result-sub" id="result-sub"></div>
+  <div class="result-card">
+    <div class="result-word-label">The crew's word was</div>
+    <div class="result-word" id="result-word">—</div>
+    <div class="result-divider"></div>
+    <div class="result-spy-label">The Impostors</div>
+    <div class="result-spies" id="result-spies"></div>
+    <div class="result-spy-word" id="result-spy-word"></div>
+  </div>
+  <button class="play-again-btn" id="play-again-btn">Play Again? →</button>
+</div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// WORD CATEGORIES
+// All words are nouns — objects, places, items, movies, food,
+// characters, etc. Mixed Tagalog and English.
+// ═══════════════════════════════════════════════════════════════
+const CATEGORIES = [
+  { name: 'Filipino Street Food', words: [
+    'Kwek-kwek','Fish ball','Isaw','Betamax','Kikiam',
+    'Squid ball','Tokneneng','Banana cue','Camote cue','Turon',
+    'Siomai','Chicken skin','Chicharon bulaklak','Taho','Dirty ice cream',
+    'Chicharon','Balut','Okoy','Tempura','Lugaw',
+  ]},
+  { name: 'Silog Breakfast', words: [
+    'Tapsilog','Longsilog','Tocilog','Bangsilog','Spamsilog',
+    'Hotsilog','Cornsilog','Chicksilog','Litsilog','Adosilog',
+    'Dasilog','Tunasilog','Porksilog','Sisigsilog','Lechonsilog',
+  ]},
+  { name: 'Filipino Ulam', words: [
+    'Adobo','Sinigang','Tinola','Kare-kare','Caldereta',
+    'Mechado','Dinuguan','Lechon','Sisig','Pakbet',
+    'Nilaga','Bistek','Pinakbet','Liempo','Bangus',
+    'Torta','Chopsuey','Afritada','Menudo','Pochero',
+  ]},
+  { name: 'Pinoy Kakanin', words: [
+    'Bibingka','Puto','Biko','Palitaw','Sapin-sapin',
+    'Kutsinta','Maja blanca','Leche flan','Ube halaya','Cassava cake',
+    'Espasol','Cuchinta','Tikoy','Suman','Kalamay',
+    'Puto bumbong','Puto maya','Kakanin','Bringhe','Binignit',
+  ]},
+  { name: 'Filipino Cold Drinks', words: [
+    'Halo-halo','Mais con yelo','Buko pandan shake','Ice scramble',
+    'Sago at gulaman','Melon juice','Cucumber juice',
+    'Buko juice','Calamansi juice','Iced barako',
+    'Strawberry milkshake','Avocado shake','Mango shake','Pandan shake','Gulaman',
+  ]},
+  { name: 'Filipino Fast Food Chains', words: [
+    'Jollibee','Mang Inasal','Chowking','Greenwich','Max\'s Restaurant',
+    'Amber','Andok\'s','Angel\'s Burger','Shakeys','KFC Philippines',
+    'Goldilocks','Red Ribbon','Pancake House','Bigby\'s','Popeyes',
+  ]},
+  { name: 'Things in a Filipino Living Room', words: [
+    'Santo Niño','Sala set','Altar','Karaoke machine','Billiard table',
+    'Electric fan','Pastel curtain','Rocking chair','Old calendar','Glass cabinet',
+    'Family portrait','Ref magnet','Pamaypay','Abaniko','Belo soap display',
+  ]},
+  { name: 'Philippine Beaches', words: [
+    'Boracay','Palawan','Siargao','Batangas','La Union',
+    'Zambales','Pagudpud','Camiguin','Sorsogon','Coron',
+    'El Nido','Anawangin','Subic','Dumaguete','Bohol',
+  ]},
+  { name: 'Philippine Festivals', words: [
+    'Sinulog','Ati-Atihan','MassKara','Pahiyas','Kadayawan',
+    'Panagbenga','Moriones','Higantes','Dinagyang','Peñafrancia',
+    'Aliwan Fiesta','Obando Festival','Pintados','Bangus Festival','Lanzones Festival',
+  ]},
+  { name: 'Things in a Sari-sari Store', words: [
+    'Skyflakes','Lucky Me noodles','Chippy','Nova','Boy Bawang',
+    'Mang Juan','Flat tops','Stick-o','Presto','Rebisco',
+    'Kopiko','Great Taste coffee','Bear brand','Alaska milk','Marlboro',
+  ]},
+  { name: 'Pinoy Party Food', words: [
+    'Lechon','Palabok','Pancit','Lumpiang Shanghai','Spaghetti',
+    'Embutido','Morcon','Leche flan','Buko salad','Macaroni salad',
+    'Chicken BBQ','Pork BBQ','Kare-kare','Dinuguan','Caldereta',
+  ]},
+  { name: 'Filipino Family Members (Terms)', words: [
+    'Nanay','Tatay','Lola','Lolo','Kuya',
+    'Ate','Ninong','Ninang','Pinsan','Pamangkin',
+    'Tito','Tita','Biyenan','Hipag','Bayaw',
+  ]},
+  { name: 'Pinoy Jeepney Items', words: [
+    'Barya','Bayad','Sukli','Tsuper','Pasahero',
+    'Jeepney','Ruta','Kanto','Pintuan','Driver seat',
+    'Side mirror','Palamuti','Santo Niño sa dashboard','Sinturon','Sampay',
+  ]},
+  { name: 'Filipino School Items', words: [
+    'Lapis','Ballpen','Notebook','Baon','Merienda box',
+    'School bag','Uniform','ID lace','Ruler','Compass',
+    'Krayola','Scissors','Scotch tape','Glue stick','Folder',
+  ]},
+  { name: 'Work from Home Setup', words: [
+    'Laptop','Router','Headset','Ring light','Webcam',
+    'Power bank','Extension cord','Coffee mug','Notebook','Planner',
+    'Charger','Mouse','Keyboard','Ventilador','Ergonomic chair',
+  ]},
+  { name: 'Filipino Dating Life Items', words: [
+    'Jowa','Litratista','Love letter','Bouquet','Chocolate',
+    'Cellphone','Hugot book','Pabebe wave','Serenade','Ring',
+    'Date outfit','Movie ticket','Stuffed toy','Love note','Couple shirt',
+  ]},
+  { name: 'Pinoy Superstitions & Creatures', words: [
+    'Aswang','Manananggal','Duwende','Tikbalang','Kapre',
+    'Sigbin','Multo','White lady','Batibat','Engkanto',
+    'Nuno sa punso','Sirena','Santelmo','Tiyanak','Mambabarang',
+  ]},
+  { name: 'Typhoon Survival Bag', words: [
+    'Bigas','Canned goods','Lucky Me','Kandila','Flashlight',
+    'Power bank','Baterya','Posporo','Water jug','Tarpaulin',
+    'Generator','Radyo','First aid kit','Balde','Rain boots',
+  ]},
+  { name: 'Social Media Apps ng Pinoy', words: [
+    'Facebook','TikTok','Instagram','Twitter','YouTube',
+    'Messenger','Viber','Shopee','Lazada','GCash',
+    'Pinterest','Discord','Telegram','Snapchat','Reddit',
+  ]},
+  { name: 'GCash / Digital Wallet Items', words: [
+    'QR code','OTP','Mobile number','Balance','Transaction history',
+    'Wallet limit','E-load','Bill payment','Send money','Cash in',
+    'Maya app','BDO online','Metrobank app','UnionBank','Seabank',
+  ]},
+  { name: 'OFW Pasalubong', words: [
+    'Balikbayan box','Chocolate','Perfume','Bag','Shoes',
+    'Ukay-ukay clothes','Dollar bill','Foreign candy','Wallet','Watch',
+    'Gadget','Whisky','Cheese','Tin can','Souvenir ref magnet',
+  ]},
+  { name: 'EDSA Commute Items', words: [
+    'MRT card','Bus ticket','Umbrella','Earphones','Backpack',
+    'Barya','Cellphone','Face mask','Tumbler','Snacks',
+    'Grab app','Jeepney','UV Express','Tricycle','E-bike',
+  ]},
+  { name: 'Pinoy Teleserye Characters', words: [
+    'Kontrabida','Bida','Kalaban','Kabit','Maybahay',
+    'Ampon','Kambal','Mayaman','Dukha','Doktor',
+    'Abogado','Pulisya','Ina','Ama','Lola',
+  ]},
+  { name: 'Filipino Slang Words', words: [
+    'Petmalu','Lodi','Werpa','Mumshie','Besh',
+    'Chibog','Jeje','Diskarte','Gigil','Tampo',
+    'Yorme','Hugot','Beks','Charot','Sana all',
+  ]},
+  { name: 'Things That Make Pinoys Proud', words: [
+    'Manny Pacquiao','Lea Salonga','Catriona Gray','Jessica Sanchez',
+    'Hidilyn Diaz','Carlos Yulo','Apl.de.ap','Pia Wurtzbach',
+    'Efren Bata Reyes','Arnel Pineda','Lydia de Vega','Charice Pempengco',
+    'Pauleen Luna','Regine Velasquez','Sarah Geronimo',
+  ]},
+  { name: 'Pinoy Mall Spots', words: [
+    'Foodcourt','Cinema','Booksale','Ukay-ukay stall','Department store',
+    'Toy Kingdom','National Bookstore','Ace Hardware','Pet section','Watsons',
+    'SM Supermarket','Jollibee sa mall','Timezone','Bench','Penshoppe',
+  ]},
+  { name: 'Pasko Traditions', words: [
+    'Parol','Belen','Noche Buena','Paputok','Simbang gabi',
+    'Aguinaldo','Christmas tree','Round fruits','Bibingka','Puto bumbong',
+    'Media noche table','12 grapes','Polka dots outfit','Fireworks','Carolers',
+  ]},
+  { name: 'Filipino Games (Palarong Pinoy)', words: [
+    'Patintero','Tumbang preso','Piko','Chinese garter','Jackstone',
+    'Sipa','Syato','Holen','Trumpo','Saranggola',
+    'Luksong baka','Luksong tinik','Taguan','Agawan base','Langit lupa',
+  ]},
+  { name: 'Things at a Filipino Handaan', words: [
+    'Lechon','Videoke machine','Ice chest','Baso','Pitsel',
+    'Tray','Kaldero','Bilao','Pamaypay','Styro plate',
+    'Puto','Leche flan','Beer','Softdrinks','Yelo',
+  ]},
+  { name: 'Shopee / Lazada Best Sellers', words: [
+    'Phone case','Power bank','Bedsheet set','Kitchen organizer','Fake plant',
+    'LED strip light','Dumbbell set','Gaming chair','Airpod dupe','Skincare set',
+    'Cable organizer','Rechargeable fan','Desk lamp','Ring light','Tumbler',
+  ]},
+  { name: 'Pinoy Horror Movies', words: [
+    'Feng Shui','Sukob','Sigaw','Patayin sa Sindak si Barbara','Shake Rattle and Roll',
+    'Kubrador','Ouija','Atro','Parola','Corazon Ang Unang Aswang',
+    'Aurora','Haunted Mansion','Dalaw','Clarita','The Entity',
+  ]},
+  { name: 'Philippine Landmarks', words: [
+    'Rizal Monument','Mayon Volcano','Chocolate Hills','Taal Volcano','Banaue Rice Terraces',
+    'Intramuros','Luneta Park','Fort Santiago','Vigan Cathedral','Magellan\'s Cross',
+    'Burnham Park','Underwater River','Mount Apo','Tubbataha Reef','Batad Rice Terraces',
+  ]},
+  { name: 'Pinoy Childhood Snacks', words: [
+    'Ding Dong','Oishi Prawn Crackers','Chippy','Nova','Piatos',
+    'C2 green tea','Zesto juice','Clover chips','Piattos','Funko',
+    'Flat tops','Cream-O','Fita','Butter coconut','Sky Flakes',
+  ]},
+  { name: 'Filipino TV Noontime Shows', words: [
+    'Eat Bulaga','It\'s Showtime','ASAP','Party Pilipinas','SOP',
+    'Magandang Tanghali Bayan','Wowowee','The Penthouse','GMA Afternoon Prime','Kapamilya Gold',
+    'Game Ka Na Ba','Deal or No Deal','Family Feud PH','Who Wants to be a Millionaire PH','Wheel of Fortune PH',
+  ]},
+  { name: 'Pinoy Beauty Products', words: [
+    'Pond\'s cream','Belo soap','Kojic soap','Eskinol','Calamansi soap',
+    'Bio Essence','Glutathione','Whitening lotion','Oil of Olay','Silka papaya',
+    'Myra E','Celeteque','Sunsilk shampoo','Pantene','Palmolive',
+  ]},
+  { name: 'Philippine Provinces', words: [
+    'Batangas','Pampanga','Cebu','Davao','Ilocos Norte',
+    'Bukidnon','Isabela','Laguna','Cavite','Rizal',
+    'Bulacan','Pangasinan','Leyte','Samar','Zamboanga',
+  ]},
+  { name: 'Things Inside a Jeepney', words: [
+    'Salbabida','Palamuti','Santo Niño','Rota sign','Side curtain',
+    'Bench seat','Handrail','Coin tray','Rear window sticker','Bumper decal',
+    'Speaker','Ventilador','Windshield wiper','Side mirror','License plate',
+  ]},
+  { name: 'Pinoy Condiments', words: [
+    'Toyo','Suka','Patis','Bagoong','Alamang',
+    'Mang Tomas','Banana catsup','Chili sauce','Sukang Iloko','Ginisang bagoong',
+    'Siling labuyo','Bawang','Luya','Sibuyas','Calamansi',
+  ]},
+];
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function pickExcept(arr, exclude) {
+  const filtered = arr.filter(w => w !== exclude);
+  return filtered.length ? pick(filtered) : arr[0];
+}
+
+let state = {
+  players: 5, impostors: 1, timeMins: 3,
+  playerNames: [], crewWord: '', impostorWord: '', categoryName: '',
+  impostorIndices: [], currentPlayerIdx: 0,
+  round: 1, eliminated: [], voted: null,
+  timerInterval: null, timerSeconds: 0,
+};
+
+const AV = ['av-0','av-1','av-2','av-3','av-4','av-5','av-6','av-7','av-8'];
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function buildSetup() {
+  document.getElementById('player-count').textContent = state.players;
+  document.getElementById('time-val').textContent = state.timeMins;
+  const chips = document.getElementById('imp-chips');
+  chips.innerHTML = '';
+  const max = Math.max(1, Math.floor((state.players - 1) / 2));
+  if (state.impostors > max) state.impostors = 1;
+  for (let i = 1; i <= Math.min(4, max); i++) {
+    const c = document.createElement('button');
+    c.className = 'imp-chip' + (state.impostors === i ? ' active' : '');
+    c.textContent = i + (i === 1 ? ' impostor' : ' impostors');
+    c.onclick = () => { state.impostors = i; buildSetup(); };
+    chips.appendChild(c);
+  }
+}
+
+document.getElementById('dec-players').onclick = () => { if (state.players > 3) { state.players--; buildSetup(); } };
+document.getElementById('inc-players').onclick = () => { if (state.players < 12) { state.players++; buildSetup(); } };
+document.getElementById('dec-time').onclick = () => { if (state.timeMins > 1) { state.timeMins--; buildSetup(); } };
+document.getElementById('inc-time').onclick = () => { if (state.timeMins < 10) { state.timeMins++; buildSetup(); } };
+
+document.getElementById('start-game').onclick = () => {
+  state.playerNames = Array.from({length: state.players}, (_, i) => `Player ${i + 1}`);
+
+  const cat = pick(CATEGORIES);
+  state.categoryName = cat.name;
+  state.crewWord = pick(cat.words);
+  state.impostorWord = pickExcept(cat.words, state.crewWord);
+
+  const indices = [];
+  while (indices.length < state.impostors) {
+    const r = Math.floor(Math.random() * state.players);
+    if (!indices.includes(r)) indices.push(r);
+  }
+  state.impostorIndices = indices;
+  state.currentPlayerIdx = 0;
+  state.eliminated = [];
+  state.voted = null;
+  state.round = 1;
+  goToPassPhone(0);
+};
+
+function goToPassPhone(idx) {
+  state.currentPlayerIdx = idx;
+  document.getElementById('pp-num').textContent = idx + 1;
+  document.getElementById('pp-name').textContent = state.playerNames[idx];
+  showScreen('pass-phone');
+}
+
+document.getElementById('reveal-word-btn').onclick = () => goToReveal(state.currentPlayerIdx);
+
+function goToReveal(idx) {
+  const isSpy = state.impostorIndices.includes(idx);
+  const word = isSpy ? state.impostorWord : state.crewWord;
+
+  const dots = document.getElementById('progress-dots');
+  dots.innerHTML = '';
+  for (let i = 0; i < state.players; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot ' + (i < idx ? 'done' : i === idx ? 'current' : '');
+    dots.appendChild(d);
+  }
+
+  const badge = document.getElementById('role-badge');
+  const wordEl = document.getElementById('word-show');
+  const hint = document.getElementById('reveal-hint');
+
+  const spyTaunts = [
+    `Your word is <strong>different</strong> from everyone else. Bluff your way through! 😈`,
+    `You're the impostor! Act natural — wag na wag kang magpahiwatig! 🕵️`,
+    `Don't panic! Pretend you know the real word. You got this! 😏`,
+    `You have a different word. Talk like you totally belong. Kaya mo 'yan! 😎`,
+    `The crew thinks everyone has the same word. Prove them right! 🤡`,
+  ];
+  const crewHints = [
+    `This is the <strong>secret word</strong>. Give hints without saying it directly! 🤫`,
+    `Give clues, but don't make it too obvious — the impostor is listening! 😏`,
+    `Describe your word without being too on-the-nose. Stay tricky! 🎯`,
+    `Help your crew catch the impostor — but don't hand them the answer! 😅`,
+    `Your mission: unmask the spy without giving away the word. Let's go! 💪`,
+  ];
+
+  if (isSpy) {
+    badge.className = 'role-badge spy';
+    badge.textContent = '⚠ You\'re the IMPOSTOR!';
+    wordEl.className = 'word-display spy-word hidden';
+    hint.innerHTML = spyTaunts[Math.floor(Math.random() * spyTaunts.length)];
+  } else {
+    badge.className = 'role-badge crew';
+    badge.textContent = '✓ You\'re a Crew Member!';
+    wordEl.className = 'word-display crew-word hidden';
+    hint.innerHTML = crewHints[Math.floor(Math.random() * crewHints.length)];
+  }
+
+  wordEl.textContent = word;
+  wordEl.classList.add('hidden');
+  document.getElementById('seen-actions').style.display = 'none';
+  showScreen('reveal');
+  setupHoldBtn(wordEl);
+}
+
+function setupHoldBtn(wordEl) {
+  const old = document.getElementById('hold-reveal-btn');
+  const btn = old.cloneNode(true);
+  old.parentNode.replaceChild(btn, old);
+  btn.textContent = 'Hold to reveal your word';
+  btn.style.display = '';
+  btn.classList.remove('holding');
+
+  let timer = null, revealed = false;
+
+  function startHold(e) {
+    e.preventDefault();
+    if (revealed) return;
+    btn.classList.add('holding');
+    btn.textContent = 'Keep holding...';
+    timer = setTimeout(() => {
+      wordEl.classList.remove('hidden');
+      revealed = true;
+      btn.classList.remove('holding');
+      btn.style.display = 'none';
+      document.getElementById('seen-actions').style.display = '';
+      const toasts = [
+        'Memorize it, then pass! Don\'t show anyone! 🤫',
+        'Got your word? Pass the phone now! 😄',
+        'Remember your word and act natural! 😏',
+        'Memorized? Good. Now look innocent! 🙈',
+        'Got it? Close your face and pass! 😂',
+      ];
+      showToast(toasts[Math.floor(Math.random() * toasts.length)]);
+    }, 2000);
+  }
+  function endHold() {
+    if (revealed) return;
+    clearTimeout(timer);
+    btn.classList.remove('holding');
+    btn.textContent = 'Hold to reveal your word';
+    wordEl.classList.add('hidden');
+  }
+
+  btn.addEventListener('mousedown', startHold);
+  btn.addEventListener('touchstart', startHold, { passive: false });
+  btn.addEventListener('mouseup', endHold);
+  btn.addEventListener('touchend', endHold);
+  btn.addEventListener('mouseleave', endHold);
+  btn.addEventListener('touchcancel', endHold);
+}
+
+document.getElementById('next-player-btn').onclick = () => {
+  const next = state.currentPlayerIdx + 1;
+  if (next < state.players) goToPassPhone(next);
+  else goToDiscussion();
+};
+
+function goToDiscussion() {
+  document.getElementById('round-tag').textContent = `ROUND ${state.round}`;
+  buildPlayersList();
+  startTimer();
+  showScreen('discussion');
+}
+
+function buildPlayersList() {
+  const list = document.getElementById('players-list');
+  list.innerHTML = '';
+  state.playerNames.forEach((name, i) => {
+    if (state.eliminated.includes(i)) return;
+    const row = document.createElement('div');
+    row.className = 'player-row' + (state.voted === i ? ' voted' : '');
+    const av = AV[i % AV.length];
+    row.innerHTML = `
+      <div class="player-avatar ${av}">P${i+1}</div>
+      <div class="player-name">${name}</div>
+      <div class="vote-indicator">● suspect!</div>
+    `;
+    row.onclick = () => { state.voted = state.voted === i ? null : i; buildPlayersList(); };
+    list.appendChild(row);
+  });
+}
+
+function startTimer() {
+  clearInterval(state.timerInterval);
+  state.timerSeconds = state.timeMins * 60;
+  updateTimer();
+  state.timerInterval = setInterval(() => {
+    state.timerSeconds--;
+    updateTimer();
+    if (state.timerSeconds <= 0) {
+      clearInterval(state.timerInterval);
+      showToast('⏰ Time\'s up! Vote now!');
+    }
+  }, 1000);
+}
+
+function updateTimer() {
+  const s = state.timerSeconds;
+  const total = state.timeMins * 60;
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  const offset = 2 * Math.PI * 60 * (1 - Math.max(0, s / total));
+  document.getElementById('timer-arc').setAttribute('stroke-dashoffset', offset);
+  const numEl = document.getElementById('timer-num');
+  numEl.textContent = `${mins}:${secs.toString().padStart(2,'0')}`;
+  numEl.className = 'timer-ring-num' + (s <= 30 ? ' urgent' : '');
+  document.getElementById('timer-arc').setAttribute('stroke', s <= 30 ? '#ff6a6a' : '#f7b731');
+}
+
+document.getElementById('cast-vote-btn').onclick = () => {
+  if (state.voted === null) { showToast('Pick someone to vote first! 👆'); return; }
+  clearInterval(state.timerInterval);
+  const name = state.playerNames[state.voted];
+  const wasSpy = state.impostorIndices.includes(state.voted);
+  state.eliminated.push(state.voted);
+
+  if (wasSpy) {
+    const leftSpies = state.impostorIndices.filter(i => !state.eliminated.includes(i));
+    if (leftSpies.length === 0) {
+      showResult('crew');
+    } else {
+      showToast(`Got one! ${name} was an impostor! But there's still one more... 👀`);
+      state.round++; state.voted = null; goToDiscussion();
+    }
+  } else {
+    const leftSpies = state.impostorIndices.filter(i => !state.eliminated.includes(i));
+    const activePlayers = state.players - state.eliminated.length;
+    if (activePlayers <= leftSpies.length * 2) {
+      showResult('impostor');
+    } else {
+      showToast(`Wrong! ${name} is innocent! Oops! 😬`);
+      state.round++; state.voted = null; goToDiscussion();
+    }
+  }
+};
+
+document.getElementById('skip-vote-btn').onclick = () => {
+  clearInterval(state.timerInterval);
+  const leftSpies = state.impostorIndices.filter(i => !state.eliminated.includes(i));
+  const activePlayers = state.players - state.eliminated.length;
+  if (activePlayers <= leftSpies.length * 2) {
+    showResult('impostor');
+  } else {
+    showToast('Round skipped! Next round! 🤷');
+    state.round++; state.voted = null; goToDiscussion();
+  }
+};
+
+function showResult(winner) {
+  const spyNames = state.impostorIndices.map(i => state.playerNames[i]).join(', ');
+  document.getElementById('result-word').textContent = state.crewWord;
+  document.getElementById('result-spies').textContent = spyNames;
+  document.getElementById('result-spy-word').textContent = `Their word: "${state.impostorWord}" — Category: ${state.categoryName}`;
+
+  const icon = document.getElementById('result-icon');
+  const title = document.getElementById('result-title');
+  const sub = document.getElementById('result-sub');
+
+  const crewWins = [
+    'The impostor has been unmasked! Amazing work, crew! 🏆',
+    'The spy didn\'t stand a chance! Grabe kayo! 🎊',
+    'Sana all may ganitong detection skills! Crew wins! 💪',
+    'Better luck next time, spy! Too smart ang crew! 😂',
+  ];
+  const impWins = [
+    'The impostor slipped through! Better luck next time! 😈',
+    'You all got played! The spy wins! 🤣',
+    'Next-level bluffing from the impostor! Grabe ang diskarte! 👏',
+    'The spy fooled everyone! Nauto kayong lahat! 😅',
+  ];
+
+  if (winner === 'crew') {
+    icon.textContent = '🎉';
+    title.textContent = 'Crew Wins!';
+    title.style.color = 'var(--gold)';
+    sub.textContent = crewWins[Math.floor(Math.random() * crewWins.length)];
+    spawnConfetti();
+  } else {
+    icon.textContent = '🕵️';
+    title.textContent = 'Impostor Wins!';
+    title.style.color = 'var(--accent2)';
+    sub.textContent = impWins[Math.floor(Math.random() * impWins.length)];
+  }
+  showScreen('result');
+}
+
+document.getElementById('play-again-btn').onclick = () => {
+  state.round = 1; state.voted = null; state.eliminated = [];
+  buildSetup();
+  showScreen('setup');
+};
+
+function spawnConfetti() {
+  const colors = ['#f7b731','#ce1126','#0038a8','#6affd4','#ff6a6a','#ffffff'];
+  const wrap = document.createElement('div');
+  wrap.className = 'confetti-container';
+  document.body.appendChild(wrap);
+  for (let i = 0; i < 80; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    const size = 6 + Math.random() * 10;
+    p.style.cssText = `left:${Math.random()*100}%;background:${colors[Math.floor(Math.random()*colors.length)]};width:${size}px;height:${size}px;border-radius:${Math.random()>0.5?'50%':'3px'};animation-duration:${1.6+Math.random()*2.4}s;animation-delay:${Math.random()*0.9}s;`;
+    wrap.appendChild(p);
+  }
+  setTimeout(() => wrap.remove(), 5500);
+}
+
+buildSetup();
+</script>
+</body>
+</html>
